@@ -52,7 +52,7 @@ export function GroupsPage() {
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading ? (
         <div className="schoolwide-loading">Loading groups…</div>
-      ) : (
+      ) : error ? null : (
         <DataTable
           columns={columns}
           data={groups}

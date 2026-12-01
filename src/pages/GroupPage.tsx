@@ -241,7 +241,7 @@ function MembersPanel({ group }: { group: UserGroup }) {
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 ? (
         <div className="schoolwide-loading">Loading members…</div>
-      ) : (
+      ) : error ? null : (
         <DataTable columns={columns} data={items} emptyMessage="No one has joined yet. Share the invite link." />
       )}
       <MoreButton more={more} loading={loading} onClick={loadMore} />
@@ -259,7 +259,7 @@ function FeedbackPanel({ group }: { group: UserGroup }) {
     <section>
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 && <div className="schoolwide-loading">Loading feedback…</div>}
-      {!loading && items.length === 0 && <div className="data-table__empty">No feedback yet.</div>}
+      {!loading && !error && items.length === 0 && <div className="data-table__empty">No feedback yet.</div>}
       {sections.map((section) => (
         <div key={section.key} className="groups-response-section">
           <h2>{section.label} <span className="groups-muted">({section.responses.length})</span></h2>
@@ -317,7 +317,7 @@ function EmailsPanel({ group }: { group: UserGroup }) {
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 ? (
         <div className="schoolwide-loading">Loading email log…</div>
-      ) : (
+      ) : error ? null : (
         <DataTable columns={columns} data={items} emptyMessage="No emails yet." />
       )}
       <MoreButton more={more} loading={loading} onClick={loadMore} />

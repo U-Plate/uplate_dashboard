@@ -30,6 +30,9 @@ import { PosterQrPage } from './pages/PosterQrPage';
 import { SchoolwideCompetitionsPage } from './pages/SchoolwideCompetitionsPage';
 import { SchoolwideCompetitionForm } from './pages/SchoolwideCompetitionForm';
 import { SchoolwideCompetitionPage } from './pages/SchoolwideCompetitionPage';
+import { GroupsPage } from './pages/GroupsPage';
+import { GroupForm } from './pages/GroupForm';
+import { GroupPage } from './pages/GroupPage';
 
 function App() {
   return (
@@ -67,6 +70,10 @@ function App() {
              <Route path="school-competitions/new" element={<SchoolwideCompetitionForm />} />
              <Route path="school-competitions/:id/edit" element={<SchoolwideCompetitionForm />} />
              <Route path="school-competitions/:id" element={<SchoolwideCompetitionPage />} />
+             <Route path="groups" element={<GroupsPage />} />
+             <Route path="groups/new" element={<GroupForm />} />
+             <Route path="groups/:id/edit" element={<GroupForm />} />
+             <Route path="groups/:id" element={<GroupPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

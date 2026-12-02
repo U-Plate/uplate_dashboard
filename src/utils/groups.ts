@@ -86,3 +86,22 @@ export function validateGroupForm(values: GroupFormValues, today: string, isEdit
   if (questions.some((q) => q.length > 300)) return 'Questions can be at most 300 characters.';
   return null;
 }
+
+/** "Dec 1, 11:33 PM": the year only when it isn't the current one. */
+export function formatGroupMoment(value: number | null | undefined, timeZone: string, withTime = true): string | null {
+  if (value == null) return null;
+  const date = new Date(value);
+  const year = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric' }).format(d);
+  return date.toLocaleString(undefined, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    ...(year(date) !== year(new Date()) ? { year: 'numeric' } : {}),
+    ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+  });
+}
+
+/** "America/Indiana/Indianapolis" -> "Indianapolis time". */
+export function timeZoneLabel(timeZone: string): string {
+  return `${timeZone.split('/').pop()?.replace(/_/g, ' ') ?? timeZone} time`;
+}

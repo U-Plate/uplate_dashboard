@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   groupsApi,
@@ -13,10 +13,10 @@ import { Button } from '../components/Button';
 import { DataTable, type Column } from '../components/DataTable';
 import {
   DELIVERY_STATUS_LABELS,
-  GROUP_STATE_LABELS,
-  formatGroupDate,
+  formatGroupMoment,
   formatLocalDay,
   groupResponsesByPeriod,
+  timeZoneLabel,
 } from '../utils/groups';
 import './SchoolwideCompetitions.css';
 import './Groups.css';
@@ -40,6 +40,7 @@ export function GroupPage() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('members');
   const [copied, setCopied] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<DeliveryStatus | ''>('');
 
   const reload = useCallback(() => {
     groupsApi
@@ -96,71 +97,193 @@ export function GroupPage() {
 
   const archived = group.state === 'archived';
   const ended = group.state === 'ended';
+  const beta = /[?&]env=beta\b/.test(group.inviteUrl);
+  const enrollmentLabel = archived ? 'Archived' : ended ? 'Ended' : group.enrollmentOpen ? 'Open' : 'Closed';
+  const weeklyOn = group.weeklyEnabled && !archived && !ended;
+
+  function openTab(next: Tab, status: DeliveryStatus | '' = '') {
+    setEmailStatus(status);
+    setTab(next);
+  }
 
   return (
-    <div className="schoolwide-page schoolwide-page--detail">
+    <div className="schoolwide-page schoolwide-page--detail group-page">
       <Link className="schoolwide-back-link" to="/groups">← All groups</Link>
-      <header className="schoolwide-header">
-        <div>
+      <header className="group-head">
+        <div className="group-head__text">
           <p className="schoolwide-eyebrow">Test group</p>
           <h1>{group.name}</h1>
-          {group.description && <p>{group.description}</p>}
-          <p>
-            <span className={`groups-state groups-state--${group.state}`}>{GROUP_STATE_LABELS[group.state]}</span>{' '}
-            · Emails through {formatLocalDay(group.emailEndDate)} ({group.timezone})
-            {!group.weeklyEnabled && !archived ? ' · Weekly emails paused' : ''}
-          </p>
+          {group.description && <p className="group-head__description">{group.description}</p>}
         </div>
         {!archived && (
-          <Button variant="secondary" onClick={() => navigate(`/groups/${id}/edit`)}>Edit</Button>
+          <div className="group-head__actions">
+            <Button variant="secondary" onClick={() => navigate(`/groups/${id}/edit`)}>Edit</Button>
+            <Button variant="danger" disabled={busy} onClick={archive}>Archive</Button>
+          </div>
         )}
       </header>
 
       {notice && <div className="schoolwide-success" role="status">{notice}</div>}
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
 
-      <section className="groups-invite" aria-label="Invite link">
-        <code>{group.inviteUrl}</code>
-        <Button onClick={copyLink} disabled={archived}>{copied ? 'Copied' : 'Copy invite link'}</Button>
+      <section className="group-panel" aria-label="Group settings">
+        <div className="group-controls">
+          <div className="group-control">
+            <span className="group-control__label">Enrollment</span>
+            <div className="group-control__value">
+              <StatusPill tone={!archived && !ended && group.enrollmentOpen ? 'success' : 'neutral'}>{enrollmentLabel}</StatusPill>
+              {!archived && !ended && (
+                <button
+                  type="button"
+                  className="group-inline-action"
+                  disabled={busy}
+                  onClick={() =>
+                    group.enrollmentOpen
+                      ? change({ enrollmentOpen: false }, 'Enrollment closed.')
+                      : change({ enrollmentOpen: true }, 'Enrollment reopened.')
+                  }
+                >
+                  {group.enrollmentOpen ? 'Close' : 'Reopen'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="group-control">
+            <span className="group-control__label">Weekly emails</span>
+            <div className="group-control__value">
+              <StatusPill tone={weeklyOn ? 'success' : 'neutral'}>{weeklyOn ? 'On' : 'Paused'}</StatusPill>
+              {!archived && !ended && (
+                <button
+                  type="button"
+                  className="group-inline-action"
+                  disabled={busy}
+                  onClick={() =>
+                    group.weeklyEnabled
+                      ? change({ weeklyEnabled: false }, 'Weekly emails paused.')
+                      : change({ weeklyEnabled: true }, 'Weekly emails resumed. Only the latest due week is sent; missed weeks are not backfilled.')
+                  }
+                >
+                  {group.weeklyEnabled ? 'Pause' : 'Resume'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="group-control">
+            <span className="group-control__label">Last email day</span>
+            <div className="group-control__value">
+              <span className="group-control__text">{formatLocalDay(group.emailEndDate)}</span>
+              <span className="group-control__meta" title={group.timezone}>{timeZoneLabel(group.timezone)}</span>
+            </div>
+          </div>
+        </div>
+        {ended && (
+          <p className="group-panel__hint">
+            This group has ended. <Link to={`/groups/${id}/edit`}>Extend the last email day</Link> to reopen enrollment or resume weekly emails.
+          </p>
+        )}
+        <div className="group-invite">
+          <span className="group-control__label" id="group-invite-label">
+            Invite link{beta && <span className="group-tag">Beta</span>}
+          </span>
+          <div className="group-invite__row">
+            <input
+              className="group-invite__url"
+              aria-labelledby="group-invite-label"
+              readOnly
+              value={group.inviteUrl}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <Button variant="secondary" onClick={copyLink} disabled={archived}>{copied ? 'Copied' : 'Copy link'}</Button>
+          </div>
+        </div>
       </section>
 
-      <dl className="groups-stats">
-        <div><dt>Joined group</dt><dd>{group.counts.joined}</dd></div>
-        <div><dt>Weekly emails on</dt><dd>{group.counts.weeklyOptedIn}</dd></div>
-        <div><dt>Feedback responses</dt><dd>{group.counts.responses}</dd></div>
-        <div><dt>Failed emails</dt><dd>{group.counts.failedEmails}</dd></div>
-      </dl>
+      <div className="group-metrics" role="group" aria-label="Totals">
+        <Metric label="Members" value={group.counts.joined} onClick={() => openTab('members')} />
+        <Metric label="Weekly emails on" value={group.counts.weeklyOptedIn} />
+        <Metric label="Feedback responses" value={group.counts.responses} onClick={() => openTab('feedback')} />
+        <Metric
+          label="Failed emails"
+          value={group.counts.failedEmails}
+          tone={group.counts.failedEmails > 0 ? 'danger' : undefined}
+          onClick={group.counts.failedEmails > 0 ? () => openTab('emails', 'failed') : undefined}
+        />
+      </div>
 
-      {!archived && (
-        <div className="groups-actions">
-          {group.weeklyEnabled ? (
-            <Button variant="secondary" disabled={busy} onClick={() => change({ weeklyEnabled: false }, 'Weekly emails paused.')}>Pause weekly emails</Button>
-          ) : (
-            <Button variant="secondary" disabled={busy || ended} onClick={() => change({ weeklyEnabled: true }, 'Weekly emails resumed. At most the latest due week is sent; missed weeks are not backfilled.')}>Resume weekly emails</Button>
-          )}
-          {group.enrollmentOpen && !ended ? (
-            <Button variant="secondary" disabled={busy} onClick={() => change({ enrollmentOpen: false }, 'Enrollment closed.')}>Close enrollment</Button>
-          ) : (
-            <Button variant="secondary" disabled={busy || ended} onClick={() => change({ enrollmentOpen: true }, 'Enrollment reopened.')}>Reopen enrollment</Button>
-          )}
-          <Button variant="danger" disabled={busy} onClick={archive}>Archive group</Button>
-          {ended && <p className="groups-muted">This group has ended. Extend the end date (Edit) before resuming.</p>}
-        </div>
-      )}
-
-      <div className="groups-tabs" role="tablist">
-        {(['members', 'feedback', 'emails'] as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={`groups-tab${tab === t ? ' groups-tab--active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'members' ? 'Members' : t === 'feedback' ? 'Feedback' : 'Email log'}
+      <div className="group-tabs" role="tablist" aria-label="Group records">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`group-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="group-tab-panel"
+            className={`group-tab${tab === t.id ? ' group-tab--active' : ''}`}
+            onClick={() => openTab(t.id, t.id === 'emails' ? emailStatus : '')}
+          >
+            {t.label}
+            {t.count && <span className="group-tab__count">{t.count(group)}</span>}
           </button>
         ))}
       </div>
 
-      {tab === 'members' && <MembersPanel group={group} />}
-      {tab === 'feedback' && <FeedbackPanel group={group} />}
-      {tab === 'emails' && <EmailsPanel group={group} />}
+      <div id="group-tab-panel" role="tabpanel" aria-labelledby={`group-tab-${tab}`}>
+        {tab === 'members' && <MembersPanel group={group} />}
+        {tab === 'feedback' && <FeedbackPanel group={group} />}
+        {tab === 'emails' && <EmailsPanel group={group} status={emailStatus} onStatus={setEmailStatus} />}
+      </div>
     </div>
   );
+}
+
+const TABS: { id: Tab; label: string; count?: (g: UserGroup) => number }[] = [
+  { id: 'members', label: 'Members', count: (g) => g.counts.joined },
+  { id: 'feedback', label: 'Feedback', count: (g) => g.counts.responses },
+  { id: 'emails', label: 'Email log' },
+];
+
+type Tone = 'success' | 'danger' | 'warning' | 'neutral' | 'info';
+
+function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return <span className={`group-pill group-pill--${tone}`}>{children}</span>;
+}
+
+function Metric({ label, value, tone, onClick }: { label: string; value: number; tone?: 'danger'; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className="group-metric__label">{label}</span>
+      <span className="group-metric__value">{value.toLocaleString()}</span>
+    </>
+  );
+  const className = `group-metric${tone ? ` group-metric--${tone}` : ''}`;
+  return onClick ? (
+    <button type="button" className={`${className} group-metric--link`} onClick={onClick}>{body}</button>
+  ) : (
+    <div className={className}>{body}</div>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <span className="group-empty-cell">{children}</span>;
+}
+
+const DELIVERY_TONES: Record<DeliveryStatus, Tone> = {
+  pending: 'info',
+  sending: 'info',
+  accepted: 'success',
+  failed: 'danger',
+  superseded: 'neutral',
+  skipped: 'neutral',
+};
+
+function DeliveryPill({ status }: { status: DeliveryStatus }) {
+  return <StatusPill tone={DELIVERY_TONES[status]}>{DELIVERY_STATUS_LABELS[status]}</StatusPill>;
+}
+
+function providerLabel(provider: string): string {
+  const name = provider.replace('.com', '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function usePaged<T>(load: (offset: number) => Promise<T[]>, deps: unknown[]) {
@@ -203,10 +326,10 @@ function MoreButton({ more, loading, onClick }: { more: boolean; loading: boolea
   );
 }
 
-function weeklyLabel(m: GroupMember): string {
-  if (m.suppressedAt) return `Stopped (${m.suppressionReason ?? 'bounce'})`;
-  if (m.unsubscribedAt) return 'Unsubscribed';
-  return m.weeklyOptIn ? 'Opted in' : 'Not opted in';
+function weeklyStatus(m: GroupMember): { label: string; tone: Tone } {
+  if (m.suppressedAt) return { label: `Stopped (${m.suppressionReason ?? 'bounce'})`, tone: 'danger' };
+  if (m.unsubscribedAt) return { label: 'Unsubscribed', tone: 'neutral' };
+  return m.weeklyOptIn ? { label: 'Opted in', tone: 'success' } : { label: 'Not opted in', tone: 'neutral' };
 }
 
 function MembersPanel({ group }: { group: UserGroup }) {
@@ -219,30 +342,54 @@ function MembersPanel({ group }: { group: UserGroup }) {
     {
       header: 'Member',
       accessor: (m) => (
-        <div>
-          <strong>{m.name || '—'}</strong>
-          <div className="groups-muted">{m.email}</div>
+        <div className="group-person">
+          <strong>{m.name || m.email}</strong>
+          <span className="groups-muted">{m.name ? `${m.email} · ` : ''}{providerLabel(m.provider)}</span>
         </div>
       ),
     },
-    { header: 'Signed in with', accessor: (m) => m.provider.replace('.com', '') },
-    { header: 'Joined group', accessor: (m) => formatGroupDate(m.joinedAt, tz, true) },
-    { header: 'Weekly emails', accessor: weeklyLabel },
-    { header: 'Welcome', accessor: (m) => (m.welcomeStatus ? DELIVERY_STATUS_LABELS[m.welcomeStatus] : '—') },
-    { header: 'Next feedback email', accessor: (m) => formatGroupDate(m.nextFeedbackEmailAt, tz, true) },
-    { header: 'Last sent', accessor: (m) => (m.lastAcceptedAt ? `${formatGroupDate(m.lastAcceptedAt, tz)} (${m.lastAcceptedKind})` : '—') },
+    { header: 'Joined', accessor: (m) => <span className="group-date">{formatGroupMoment(m.joinedAt, tz)}</span> },
     {
-      header: 'Problem',
-      accessor: (m) => (m.failure ? <span className="groups-error">{DELIVERY_STATUS_LABELS[m.failure.status]}: {m.failure.error ?? 'unknown'}</span> : '—'),
+      header: 'Weekly emails',
+      accessor: (m) => {
+        const status = weeklyStatus(m);
+        return <StatusPill tone={status.tone}>{status.label}</StatusPill>;
+      },
+    },
+    { header: 'Welcome email', accessor: (m) => (m.welcomeStatus ? <DeliveryPill status={m.welcomeStatus} /> : <Empty>Not queued</Empty>) },
+    {
+      header: 'Next email',
+      accessor: (m) => (m.nextFeedbackEmailAt ? <span className="group-date">{formatGroupMoment(m.nextFeedbackEmailAt, tz)}</span> : <Empty>None scheduled</Empty>),
+    },
+    {
+      header: 'Last sent',
+      accessor: (m) =>
+        m.lastAcceptedAt ? (
+          <span className="group-date">
+            {formatGroupMoment(m.lastAcceptedAt, tz, false)}
+            <span className="groups-muted"> · {m.lastAcceptedKind === 'welcome' ? 'Welcome' : 'Weekly'}</span>
+          </span>
+        ) : (
+          <Empty>Nothing yet</Empty>
+        ),
     },
   ];
+  if (items.some((m) => m.failure)) {
+    columns.push({
+      header: 'Problem',
+      accessor: (m) =>
+        m.failure ? (
+          <span className="groups-error group-problem">{m.failure.error ?? `${DELIVERY_STATUS_LABELS[m.failure.status]}, no detail recorded`}</span>
+        ) : null,
+    });
+  }
   return (
     <section>
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 ? (
         <div className="schoolwide-loading">Loading members…</div>
       ) : error ? null : (
-        <DataTable columns={columns} data={items} emptyMessage="No one has joined yet. Share the invite link." />
+        <DataTable columns={columns} data={items} emptyMessage="No one has joined yet. Share the invite link to get started." />
       )}
       <MoreButton more={more} loading={loading} onClick={loadMore} />
     </section>
@@ -259,7 +406,7 @@ function FeedbackPanel({ group }: { group: UserGroup }) {
     <section>
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 && <div className="schoolwide-loading">Loading feedback…</div>}
-      {!loading && !error && items.length === 0 && <div className="data-table__empty">No feedback yet.</div>}
+      {!loading && !error && items.length === 0 && <div className="data-table__empty">No feedback yet. Responses appear here as members answer their emails.</div>}
       {sections.map((section) => (
         <div key={section.key} className="groups-response-section">
           <h2>{section.label} <span className="groups-muted">({section.responses.length})</span></h2>
@@ -267,7 +414,7 @@ function FeedbackPanel({ group }: { group: UserGroup }) {
             <article key={r.inviteId} className="groups-response">
               <header>
                 <strong>{r.member.name || r.member.email}</strong>
-                <span className="groups-muted">{r.member.name ? `${r.member.email} · ` : ''}{formatGroupDate(r.submittedAt, group.timezone, true)}</span>
+                <span className="groups-muted">{r.member.name ? `${r.member.email} · ` : ''}{formatGroupMoment(r.submittedAt, group.timezone)}</span>
               </header>
               <dl>
                 {r.items.map((item, i) => (
@@ -286,8 +433,15 @@ function FeedbackPanel({ group }: { group: UserGroup }) {
   );
 }
 
-function EmailsPanel({ group }: { group: UserGroup }) {
-  const [status, setStatus] = useState<DeliveryStatus | ''>('');
+function EmailsPanel({
+  group,
+  status,
+  onStatus,
+}: {
+  group: UserGroup;
+  status: DeliveryStatus | '';
+  onStatus: (status: DeliveryStatus | '') => void;
+}) {
   const { items, loading, more, error, loadMore } = usePaged<GroupDelivery>(
     (offset) => groupsApi.deliveries(group.id, status, offset, PAGE).then((r) => r.deliveries),
     [group.id, status],
@@ -296,29 +450,31 @@ function EmailsPanel({ group }: { group: UserGroup }) {
   const columns: Column<GroupDelivery>[] = [
     { header: 'Member', accessor: (d) => d.member.name || d.member.email },
     { header: 'Email', accessor: (d) => (d.kind === 'welcome' ? 'Welcome' : `Week ${d.period}`) },
-    { header: 'Status', accessor: (d) => DELIVERY_STATUS_LABELS[d.status] },
-    { header: 'Due', accessor: (d) => formatGroupDate(d.dueAt, tz, true) },
-    { header: 'Attempts', accessor: 'attempts' },
-    { header: 'Sent', accessor: (d) => formatGroupDate(d.acceptedAt, tz, true) },
-    { header: 'Detail', accessor: (d) => d.error ?? '—' },
+    { header: 'Status', accessor: (d) => <DeliveryPill status={d.status} /> },
+    { header: 'Due', accessor: (d) => <span className="group-date">{formatGroupMoment(d.dueAt, tz)}</span> },
+    { header: 'Sent', accessor: (d) => (d.acceptedAt ? <span className="group-date">{formatGroupMoment(d.acceptedAt, tz)}</span> : <Empty>Not sent</Empty>) },
+    { header: 'Attempts', accessor: (d) => <span className="group-number">{d.attempts}</span> },
+    { header: 'Detail', accessor: (d) => d.error ?? <Empty>None</Empty> },
   ];
   return (
     <section>
-      <label className="groups-filter">
-        Status{' '}
-        <select value={status} onChange={(e) => setStatus(e.target.value as DeliveryStatus | '')}>
-          <option value="">All</option>
-          {(Object.keys(DELIVERY_STATUS_LABELS) as DeliveryStatus[]).map((s) => (
-            <option key={s} value={s}>{DELIVERY_STATUS_LABELS[s]}</option>
-          ))}
-        </select>
-      </label>
-      <p className="groups-muted">“Sent” means the email provider accepted the message. It does not confirm inbox delivery.</p>
+      <div className="group-toolbar">
+        <label className="group-filter">
+          <span>Status</span>
+          <select value={status} onChange={(e) => onStatus(e.target.value as DeliveryStatus | '')}>
+            <option value="">All emails</option>
+            {(Object.keys(DELIVERY_STATUS_LABELS) as DeliveryStatus[]).map((s) => (
+              <option key={s} value={s}>{DELIVERY_STATUS_LABELS[s]}</option>
+            ))}
+          </select>
+        </label>
+        <p className="groups-muted">“Sent” means Gmail accepted the message. It doesn’t confirm it reached the inbox.</p>
+      </div>
       {error && <div className="schoolwide-alert" role="alert">{error}</div>}
       {loading && items.length === 0 ? (
         <div className="schoolwide-loading">Loading email log…</div>
       ) : error ? null : (
-        <DataTable columns={columns} data={items} emptyMessage="No emails yet." />
+        <DataTable columns={columns} data={items} emptyMessage={status ? 'No emails with this status.' : 'No emails yet.'} />
       )}
       <MoreButton more={more} loading={loading} onClick={loadMore} />
     </section>

@@ -119,6 +119,16 @@ export const Navigation: React.FC = () => {
           </li>
           <li className="navigation__item">
             <NavLink
+              to="/groups"
+              className={({ isActive }) =>
+                `navigation__link${isActive ? ' navigation__link--active' : ''}`
+              }
+            >
+              Groups
+            </NavLink>
+          </li>
+          <li className="navigation__item">
+            <NavLink
               to="/feedback"
               className={({ isActive }) =>
                 `navigation__link${isActive ? ' navigation__link--active' : ''}`

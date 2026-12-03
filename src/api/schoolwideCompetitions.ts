@@ -35,6 +35,7 @@ export const schoolwideCompetitionsApi = {
   async get(id: string) {
     return api.get<DetailResponse>(
       path('adminGetSchoolwide', `&competitionID=${encodeURIComponent(id)}`),
+      { cache: 'no-store' },
     );
   },
 

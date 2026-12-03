@@ -37,15 +37,42 @@ export function SchoolwideCompetitionPage() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    schoolwideCompetitionsApi.get(id)
-      .then((response) => {
+    let cancelled = false;
+    let inFlight = false;
+    setCompetition(null);
+    setError(null);
+    setSelected(null);
+    async function refresh() {
+      if (inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      try {
+        const response = await schoolwideCompetitionsApi.get(id);
+        if (cancelled) return;
         setCompetition(response.competition);
         setParticipants(response.participants.sort((a, b) => b.score - a.score));
-      })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load the competition.'));
+        setRefreshError(null);
+      } catch (reason) {
+        if (!cancelled) setRefreshError(reason instanceof Error ? reason.message : 'Could not refresh scores.');
+      } finally {
+        inFlight = false;
+      }
+    }
+    setRefreshError(null);
+    void refresh();
+    const interval = window.setInterval(() => { void refresh(); }, 15_000);
+    const onVisible = () => { void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
   }, [id]);
 
   useEffect(() => {
@@ -118,7 +145,7 @@ export function SchoolwideCompetitionPage() {
     { header: 'Score', accessor: (row) => <strong className="schoolwide-data-value">{row.score.toFixed(0)}</strong> },
   ];
 
-  if (!competition && !error) {
+  if (!competition && !error && !refreshError) {
     return (
       <div className="schoolwide-page" aria-label="Loading competition">
         <div className="schoolwide-detail-skeleton schoolwide-detail-skeleton--back" />
@@ -134,7 +161,7 @@ export function SchoolwideCompetitionPage() {
         <button className="schoolwide-back-link" type="button" onClick={() => navigate('/school-competitions')}>
           <span aria-hidden="true">←</span> Schoolwide competitions
         </button>
-        <div className="schoolwide-alert" role="alert">{error}</div>
+        <div className="schoolwide-alert" role="alert">{error || refreshError}</div>
       </div>
     );
   }
@@ -188,7 +215,7 @@ export function SchoolwideCompetitionPage() {
             <dd>{loggingParticipants.toLocaleString()} <small>of {competition.participantCount.toLocaleString()}</small></dd>
           </div>
           <div>
-            <dt>Standings updated</dt>
+            <dt>Live scores updated</dt>
             <dd>{competition.leaderboardUpdatedAt ? joinedFormatter.format(new Date(competition.leaderboardUpdatedAt)) : 'Not yet'}</dd>
           </div>
         </dl>
@@ -196,7 +223,7 @@ export function SchoolwideCompetitionPage() {
 
       {isPhotoCompetition && (
         <div className="schoolwide-note">
-          One point for filling an empty dining hall food photo slot during the competition. The slot must be empty at submission and approval. Replacements earn no new points; original contributors keep theirs. Tied leaders share first place. Standings refresh at 9 PM campus time.
+          One point for filling an empty dining hall food photo slot during the competition. The slot must be empty at submission and approval. Replacements earn no new points; original contributors keep theirs. Tied leaders share first place. Scores refresh automatically every 15 seconds.
           {' '}<button type="button" className="schoolwide-text-button" onClick={() => navigate('/food-photos')}>Review food photos →</button>
         </div>
       )}
@@ -286,7 +313,7 @@ export function SchoolwideCompetitionPage() {
           </form>
         </section>
       )}
-      {error && <div className="schoolwide-alert" role="alert">{error}</div>}
+      {(error || refreshError) && <div className="schoolwide-alert" role="alert">{error || refreshError}</div>}
     </article>
   );
 }

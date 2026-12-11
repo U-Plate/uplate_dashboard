@@ -8,6 +8,17 @@ export interface BroadcastResult {
   sent?: number;
 }
 
+export type PushAudience = "school" | "all";
+
+export interface PushBroadcastResult {
+  status: boolean;
+  audience: PushAudience;
+  /** Devices (production) or developer accounts (beta) the push was sent to. */
+  sent: number;
+  /** True on beta, where only CAMPUS_PUSH_DEVELOPER_USERNAMES receive pushes. */
+  developersOnly: boolean;
+}
+
 export const broadcastApi = {
   /**
    * POST /:school/email/send?key=... — body: { subject, body, emails? }
@@ -26,5 +37,17 @@ export const broadcastApi = {
         body,
         ...(emails && emails.length ? { emails } : {}),
       },
+    ),
+
+  /**
+   * POST /:school/notifications/send?key=... — body: { title, body, audience }
+   *
+   * Sends a push notification to every user at SCHOOL ("school") or at every
+   * school ("all") who has notifications on. Tapping it opens the app.
+   */
+  sendPush: (title: string, body: string, audience: PushAudience) =>
+    api.post<PushBroadcastResult>(
+      `/${SCHOOL}/notifications/send?key=${encodeURIComponent(getAdminKey())}`,
+      { title, body, audience },
     ),
 };

@@ -26,6 +26,7 @@ import { ContestsPage } from './pages/ContestsPage';
 import { ContestForm } from './pages/ContestForm';
 import { ContestPage } from './pages/ContestPage';
 import { BroadcastPage } from './pages/BroadcastPage';
+import { PushBroadcastPage } from './pages/PushBroadcastPage';
 import { RestaurantAccountsPage } from './pages/RestaurantAccountsPage';
 import { PosterQrPage } from './pages/PosterQrPage';
 import { SchoolwideCompetitionsPage } from './pages/SchoolwideCompetitionsPage';
@@ -64,6 +65,7 @@ function App() {
             <Route path="food-photos" element={<FoodPhotosPage />} />
             <Route path="applicants" element={<InternApplicantsPage />} />
             <Route path="broadcast" element={<BroadcastPage />} />
+            <Route path="broadcast/push" element={<PushBroadcastPage />} />
             <Route path="poster-qr" element={<PosterQrPage />} />
              <Route path="contests" element={<ContestsPage />} />
              <Route path="contests/new" element={<ContestForm />} />

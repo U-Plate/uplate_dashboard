@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { RichTextEditor, htmlToPlainText } from '../components/RichTextEditor';
 import { broadcastApi } from '../api/broadcast';
+import { BroadcastChannelTabs } from '../components/BroadcastChannelTabs';
 import './BroadcastPage.css';
 
 type Status = 'idle' | 'sending' | 'success';
@@ -170,6 +171,7 @@ export const BroadcastPage: React.FC = () => {
   return (
     <div className="broadcast">
       <header className="broadcast__header">
+        <BroadcastChannelTabs />
         <p className="broadcast__eyebrow">Broadcast</p>
         <h1 className="broadcast__title">Email users</h1>
         <p className="broadcast__subtitle">

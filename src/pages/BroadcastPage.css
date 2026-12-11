@@ -308,3 +308,18 @@
     padding: 2.5rem 1.5rem;
   }
 }
+
+/* Email / push switch above the page title */
+.broadcast__channels {
+  margin-bottom: 1.25rem;
+}
+
+.broadcast__channels .broadcast__mode {
+  text-decoration: none;
+}
+
+#push-body {
+  resize: vertical;
+  min-height: 96px;
+  font-family: inherit;
+}

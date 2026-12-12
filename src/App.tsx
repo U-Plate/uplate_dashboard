@@ -20,6 +20,7 @@ import { QuickMenuItemForm } from './pages/QuickMenuItemForm';
 import { FeedbackPage } from './pages/FeedbackPage';
 import { QuotesPage } from './pages/QuotesPage';
 import { SurveyPage } from './pages/SurveyPage';
+import { AiFeedbackPage } from './pages/AiFeedbackPage';
 import { FoodPhotosPage } from './pages/FoodPhotosPage';
 import { InternApplicantsPage } from './pages/InternApplicantsPage';
 import { ContestsPage } from './pages/ContestsPage';
@@ -62,6 +63,7 @@ function App() {
             <Route path="feedback" element={<FeedbackPage />} />
             <Route path="quotes" element={<QuotesPage />} />
             <Route path="survey" element={<SurveyPage />} />
+            <Route path="ai-feedback" element={<AiFeedbackPage />} />
             <Route path="food-photos" element={<FoodPhotosPage />} />
             <Route path="applicants" element={<InternApplicantsPage />} />
             <Route path="broadcast" element={<BroadcastPage />} />

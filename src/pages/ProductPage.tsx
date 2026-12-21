@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react';
-import { API_BASE_URL, API_ENVIRONMENT, SCHOOL } from '../config';
+import { API_BASE_URL, API_ENVIRONMENT } from '../config';
 import { getAdminKey } from '../utils/adminKey';
 import './ProductPage.css';
 
 type Row = Record<string, string | number | null>;
+const schoolNames: Record<string, string> = {
+  purdue: 'Purdue',
+  uwmadison: 'UW–Madison',
+  iubloomington: 'IU Bloomington',
+  uiowa: 'University of Iowa',
+  hopkins: 'Johns Hopkins',
+  uiuc: 'UIUC',
+  'iowa-state': 'Iowa State',
+  'iu-indy': 'IU Indianapolis',
+  unknown: 'Unknown',
+};
 type Report = {
+  schools: string[];
   segments?: Record<
     string,
     Pick<
@@ -179,10 +191,11 @@ function Table({
 async function load<T>(
   path: string,
   key: string,
+  school: string,
   signal?: AbortSignal
 ): Promise<T> {
   const res = await fetch(
-    API_BASE_URL + '/product/' + path + '?school=' + encodeURIComponent(SCHOOL),
+    API_BASE_URL + '/product/' + path + '?school=' + encodeURIComponent(school),
     { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store', signal }
   );
   if (!res.ok)
@@ -195,7 +208,7 @@ async function load<T>(
     );
   return res.json();
 }
-function Journeys({ timezone }: { timezone: string }) {
+function Journeys({ timezone, school }: { timezone: string; school: string }) {
   const [rows, setRows] = useState<Journey[]>();
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState('');
@@ -215,7 +228,8 @@ function Journeys({ timezone }: { timezone: string }) {
           setError('');
           try {
             setRows(
-              (await load<{ journeys: Journey[] }>('journeys', key)).journeys
+              (await load<{ journeys: Journey[] }>('journeys', key, school))
+                .journeys
             );
           } catch (e) {
             setError((e as Error).message);
@@ -274,8 +288,8 @@ function Journeys({ timezone }: { timezone: string }) {
             ))}
           </select>
           <p>
-            Last 120 recorded events in campus time. Gaps can include time away
-            or missing telemetry.
+            Last 120 recorded events in the reporting time zone. Gaps can
+            include time away or missing telemetry.
           </p>
           <ol>
             {row.events.map((v, i) => (
@@ -307,18 +321,24 @@ function Journeys({ timezone }: { timezone: string }) {
 }
 export function ProductPage() {
   const [tab, setTab] = useState<(typeof tabs)[number]>('Acquisition');
+  const [school, setSchool] = useState('all');
+  const [schools, setSchools] = useState<string[]>([]);
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState('');
   const [retry, refresh] = useState(0);
   useEffect(() => {
     const c = new AbortController();
-    load<Report>('report', getAdminKey(), c.signal)
-      .then(setReport)
+    load<Report>('report', getAdminKey(), school, c.signal)
+      .then((data) => {
+        if (c.signal.aborted) return;
+        if (school === 'all') setSchools(data.schools);
+        setReport(data);
+      })
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message);
       });
     return () => c.abort();
-  }, [retry]);
+  }, [retry, school]);
   const [source, selectSource] = useState('');
   const filterable = ['Onboarding', 'Features', 'Screens'].includes(tab);
   const segment = filterable ? report?.segments?.[source] : undefined;
@@ -327,9 +347,26 @@ export function ProductPage() {
     <div className="pa">
       <div className="pa-heading">
         <h1>Product analytics</h1>
-        <small>
-          {SCHOOL} · {API_ENVIRONMENT}
-        </small>
+        <label>
+          School{' '}
+          <select
+            value={school}
+            onChange={(event) => {
+              setReport(undefined);
+              setError('');
+              selectSource('');
+              setSchool(event.target.value);
+            }}
+          >
+            <option value="all">All schools</option>
+            {schools.map((code) => (
+              <option key={code} value={code}>
+                {schoolNames[code] ?? label(code)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>{API_ENVIRONMENT}</small>
       </div>
       {error ? (
         <section className="pa-block" role="alert">
@@ -464,12 +501,14 @@ export function ProductPage() {
                     joined: 'Joined competition',
                   }}
                 />
-                <Table
-                  title="Website traffic"
-                  note="All schools. These are page-level counts across invite and marketing sites. Repeat visits are included."
-                  rows={r.traffic}
-                  columns={{ source: 'Site', stage: 'Action', hits: 'Count' }}
-                />
+                {school === 'all' && (
+                  <Table
+                    title="Website traffic"
+                    note="All schools. These are page-level counts across invite and marketing sites. Repeat visits are included."
+                    rows={r.traffic}
+                    columns={{ source: 'Site', stage: 'Action', hits: 'Count' }}
+                  />
+                )}
               </>
             )}
             {tab === 'Onboarding' && (
@@ -578,7 +617,9 @@ export function ProductPage() {
                 }}
               />
             )}
-            {tab === 'Journeys' && <Journeys timezone={r.timezone} />}
+            {tab === 'Journeys' && (
+              <Journeys key={school} school={school} timezone={r.timezone} />
+            )}
           </div>
         </>
       )}

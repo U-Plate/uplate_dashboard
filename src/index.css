@@ -6,10 +6,10 @@
   --color-primary-400: #94b0da;
   --color-primary-500: #7596c5;
   --color-primary-600: #5b7bad;
-  --color-primary-700: #44608d;
+  --color-primary-700: #315889;
 
-  --color-bg: #f3f8ff;
-  --color-bg-gradient: linear-gradient(180deg, #f3f8ff 0%, #e9f1fc 100%);
+  --color-bg: #f5f8fc;
+  --color-bg-gradient: linear-gradient(180deg, #f5f8fc 0%, #eff4fa 100%);
   --color-surface: #ffffff;
   --color-surface-muted: #f7faff;
   --color-surface-hover: #eef5ff;
@@ -114,10 +114,9 @@ select {
   font-family: inherit;
 }
 
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none;
+.layout :focus-visible {
+  outline: 2px solid var(--color-primary-700);
+  outline-offset: 2px;
 }
 
 ::selection {

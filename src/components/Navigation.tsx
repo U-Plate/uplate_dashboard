@@ -1,5 +1,7 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
+import logo from '../assets/logo.png';
+import { Link, NavLink } from 'react-router-dom';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { useSurvey } from '../contexts/SurveyContext';
 import { useFoodPhotos } from '../contexts/FoodPhotosContext';
@@ -9,6 +11,8 @@ import { API_ENVIRONMENT, API_ENVIRONMENTS, switchApiEnvironment } from '../conf
 import './Navigation.css';
 
 export const Navigation: React.FC = () => {
+  const [open, setOpen] = React.useState(false);
+  const toggle = React.useRef<HTMLButtonElement>(null);
   const { feedback } = useFeedback();
   const unhandledCount = feedback.filter((f) => !f.handled).length;
   const { surveys } = useSurvey();
@@ -21,13 +25,24 @@ export const Navigation: React.FC = () => {
   ).length;
 
   return (
-    <nav className="navigation">
+    <nav className="navigation" aria-label="Main" onKeyDown={(event) => {
+      if (open && event.key === 'Escape') {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <div className="navigation__container">
         <div className="navigation__brand">
-          <h2 className="navigation__logo">UPlate</h2>
+          <Link className="navigation__logo" to="/" onClick={() => setOpen(false)}>
+            <img src={logo} width="30" height="30" alt="" />UPlate
+          </Link>
           <label className="navigation__environment">
             <span>Database</span>
             <select
+              aria-label="Database"
+              data-env={API_ENVIRONMENT}
               value={API_ENVIRONMENT}
               title={API_ENVIRONMENTS[API_ENVIRONMENT]}
               onChange={(event) => {
@@ -41,9 +56,15 @@ export const Navigation: React.FC = () => {
               <option value="beta">Beta</option>
             </select>
           </label>
+          <button type="button" ref={toggle} className="navigation__toggle"
+            aria-expanded={open} aria-controls="main-links" onClick={() => setOpen(!open)}>
+            {open ? <X size={18} /> : <Menu size={18} />} Menu
+          </button>
         </div>
-        <ul className="navigation__list">
-          <li className="navigation__item"><NavLink to="/user-accounts" className={({ isActive }) => `navigation__link${isActive ? ' navigation__link--active' : ''}`}>User accounts</NavLink></li>
+        <ul id="main-links" className={`navigation__list${open ? ' navigation__list--open' : ''}`}
+          onClick={(event) => {
+            if ((event.target as Element).closest('a')) setOpen(false);
+          }}>
           <li className="navigation__item">
             <NavLink
               to="/"
@@ -55,6 +76,7 @@ export const Navigation: React.FC = () => {
               Dashboard
             </NavLink>
           </li>
+          <li className="navigation__item"><NavLink to="/user-accounts" className={({ isActive }) => `navigation__link${isActive ? ' navigation__link--active' : ''}`}>User accounts</NavLink></li>
           <li className="navigation__item">
             <NavLink
               to="/sections"

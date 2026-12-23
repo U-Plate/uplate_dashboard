@@ -3,9 +3,9 @@
     text-align: left;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
-    padding: 1.75rem;
+    padding: 1.25rem;
     cursor: pointer;
     transition: transform var(--transition), box-shadow var(--transition),
         border-color var(--transition);
@@ -13,13 +13,13 @@
     width: 100%;
     display: grid;
     grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 1.25rem;
+    align-items: start;
+    gap: .9rem;
     font-family: inherit;
 }
 
 .dashboard-tile:hover {
-    transform: translateY(-3px);
+    transform: translateY(-1px);
     box-shadow: var(--shadow-md);
     border-color: var(--color-primary-300);
 }
@@ -31,15 +31,15 @@
 }
 
 .dashboard-tile__icon {
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
     border-radius: var(--radius-lg);
     background: var(--color-primary-100);
     color: var(--color-primary-700);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.75rem;
+    font-size: 1.25rem;
     flex-shrink: 0;
 }
 
@@ -48,10 +48,11 @@
     flex-direction: column;
     gap: 0.35rem;
     min-width: 0;
+    height: 100%;
 }
 
 .dashboard-tile__name {
-    font-size: 1.25rem;
+    font-size: 1.08rem;
     font-weight: 700;
     margin: 0;
     color: var(--color-text);
@@ -59,19 +60,19 @@
 }
 
 .dashboard-tile__description {
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     color: var(--color-text-muted);
     margin: 0;
     line-height: 1.45;
 }
 
 .dashboard-tile__meta {
-    margin-top: 0.5rem;
+    margin-top: auto;
+    padding-top: .45rem;
     font-size: 0.82rem;
     color: var(--color-primary-700);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
 }
 
 .dashboard-tile__chevron {
@@ -86,14 +87,6 @@
 }
 
 @media (max-width: 600px) {
-    .dashboard-tile {
-        padding: 1.25rem;
-        gap: 1rem;
-    }
-
-    .dashboard-tile__icon {
-        width: 48px;
-        height: 48px;
-        font-size: 1.5rem;
-    }
+    .dashboard-tile { padding: 1rem; gap: .7rem; }
+    .dashboard-tile__icon { width: 36px; height: 36px; border-radius: 10px; }
 }

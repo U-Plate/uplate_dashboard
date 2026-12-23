@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { LayoutGrid, Utensils, PencilLine, KeyRound, Gift, Trophy, MessageSquare, Quote, Send, Images, QrCode, Users } from 'lucide-react';
+import logo from '../assets/logo.png';
+import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardTile from '../components/DashboardTile';
 import { useSections } from '../contexts/SectionsContext';
 import { useRestaurants } from '../contexts/RestaurantsContext';
@@ -13,9 +15,10 @@ import './Dashboard.css';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
+  const fromProduct = useLocation().state?.fromProduct === true;
   const [keySet, setKeySet] = useState(() => hasAdminKey());
   const [input, setInput] = useState('');
-  const [showChange, setShowChange] = useState(false);
+  const [showChange, setShowChange] = useState(fromProduct && keySet);
   const { sections } = useSections();
   const { restaurants } = useRestaurants();
   const { feedback } = useFeedback();
@@ -27,7 +30,11 @@ export const Dashboard: React.FC = () => {
     (p) => p.status === FoodPhotoStatus.Pending
   ).length;
   const unreviewedCount = applications.filter((a) => !a.reviewed).length;
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const activeContests = contests.filter(
     (c) =>
       new Date(c.startDate).getTime() <= now &&
@@ -41,6 +48,7 @@ export const Dashboard: React.FC = () => {
     setKeySet(true);
     setShowChange(false);
     setInput('');
+    if (fromProduct) navigate('/product', { replace: true });
   };
 
   const handleClearKey = () => {
@@ -53,10 +61,10 @@ export const Dashboard: React.FC = () => {
     return (
       <div className="dashboard-page dashboard-page--locked">
         <div className="dashboard-lock-card">
-          <div className="dashboard-lock-card__badge" aria-hidden="true">UP</div>
-          <h1 className="dashboard-lock-card__title">Welcome to UPlate</h1>
+          <img className="dashboard-lock-card__badge" src={logo} alt="" />
+          <h1 className="dashboard-lock-card__title">{showChange ? 'Change admin key' : 'Welcome to UPlate'}</h1>
           <p className="dashboard-lock-card__subtitle">
-            {showChange ? 'Enter a new admin key to continue.' : 'Enter your admin key to access the dashboard.'}
+            {fromProduct ? 'Enter your admin key to open product analytics.' : 'Enter your admin key to access the dashboard.'}
           </p>
           <form className="dashboard-key-form" onSubmit={handleKeySubmit}>
             <label className="dashboard-key-label" htmlFor="admin-key">
@@ -79,7 +87,7 @@ export const Dashboard: React.FC = () => {
                 <button
                   type="button"
                   className="dashboard-key-btn dashboard-key-btn--secondary"
-                  onClick={() => setShowChange(false)}
+                  onClick={() => fromProduct ? navigate('/product', { replace: true }) : setShowChange(false)}
                 >
                   Cancel
                 </button>
@@ -95,10 +103,9 @@ export const Dashboard: React.FC = () => {
     <div className="dashboard-page">
       <header className="dashboard-hero">
         <div className="dashboard-hero__copy">
-          <p className="dashboard-hero__eyebrow">Dashboard</p>
-          <h1 className="dashboard-hero__title">Welcome back</h1>
+          <h1 className="dashboard-hero__title">Dashboard</h1>
           <p className="dashboard-hero__subtitle">
-            Manage campus sections, restaurants, and menus from one place.
+            Manage campus dining, competitions, and feedback.
           </p>
         </div>
         <div className="dashboard-hero__stats">
@@ -124,35 +131,35 @@ export const Dashboard: React.FC = () => {
           name="Sections"
           description="Group restaurants by campus areas, dining halls, or zones."
           onClick={() => navigate('/sections')}
-          icon={<span>&#x25A6;</span>}
+          icon={<LayoutGrid size={22} strokeWidth={1.8} />}
           meta={`${sections.length} total`}
         />
         <DashboardTile
           name="Restaurants"
           description="Browse, edit, and add restaurants along with their menus."
           onClick={() => navigate('/restaurants')}
-          icon={<span>&#x2691;</span>}
+          icon={<Utensils size={22} strokeWidth={1.8} />}
           meta={`${restaurants.length} total`}
         />
         <DashboardTile
           name="School Food Overrides"
           description="Correct shared school catalog foods and protect edits from future scrapes."
           onClick={() => navigate('/school-food-overrides')}
-          icon={<span>&#x270E;</span>}
+          icon={<PencilLine size={22} strokeWidth={1.8} />}
           meta="Nutrition & food details"
         />
         <DashboardTile
           name="Restaurant Accounts"
           description="Manage partner login accounts and their access codes."
           onClick={() => navigate('/restaurant-accounts')}
-          icon={<span>&#x26BF;</span>}
+          icon={<KeyRound size={22} strokeWidth={1.8} />}
           meta="Logins & access codes"
         />
         <DashboardTile
           name="Contests"
           description="Create giveaways and track participant entries."
           onClick={() => navigate('/contests')}
-          icon={<span>&#x2605;</span>}
+          icon={<Gift size={22} strokeWidth={1.8} />}
           meta={
             activeContests > 0
               ? `${activeContests} active · ${contests.length} total`
@@ -163,14 +170,14 @@ export const Dashboard: React.FC = () => {
           name="Campus Macro Competitions"
           description="Run open schoolwide competitions, review nightly standings, and contact entrants."
           onClick={() => navigate('/school-competitions')}
-          icon={<span>&#x2690;</span>}
+          icon={<Trophy size={22} strokeWidth={1.8} />}
           meta="Open enrollment and prizes"
         />
         <DashboardTile
           name="Feedback"
           description="Triage incoming feedback from students and partners."
           onClick={() => navigate('/feedback')}
-          icon={<span>&#x2709;</span>}
+          icon={<MessageSquare size={22} strokeWidth={1.8} />}
           meta={
             unhandledCount === 0
               ? `${feedback.length} total · all handled`
@@ -181,21 +188,21 @@ export const Dashboard: React.FC = () => {
           name="Quotes"
           description="Read student testimonials, ratings, and time using UPlate."
           onClick={() => navigate('/quotes')}
-          icon={<span>&#x2605;</span>}
+          icon={<Quote size={22} strokeWidth={1.8} />}
           meta="quotes.u-plate.com"
         />
         <DashboardTile
           name="Broadcast"
           description="Compose and send an email to every UPlate user."
           onClick={() => navigate('/broadcast')}
-          icon={<span>&#x2708;</span>}
+          icon={<Send size={22} strokeWidth={1.8} />}
           meta="Email all users"
         />
         <DashboardTile
           name="Food Photos"
           description="Review photos students submitted for menu items."
           onClick={() => navigate('/food-photos')}
-          icon={<span>&#x25A3;</span>}
+          icon={<Images size={22} strokeWidth={1.8} />}
           meta={
             pendingPhotoCount === 0
               ? `${photos.length} total · all reviewed`
@@ -206,14 +213,14 @@ export const Dashboard: React.FC = () => {
           name="Poster QR Builder"
           description="Replace a poster QR code and download the finished artwork."
           onClick={() => navigate('/poster-qr')}
-          icon={<span>&#x25A9;</span>}
+          icon={<QrCode size={22} strokeWidth={1.8} />}
           meta="Runs locally in your browser"
         />
         <DashboardTile
           name="Applicants"
           description="Read and triage incoming intern applications."
           onClick={() => navigate('/applicants')}
-          icon={<span>&#x263A;</span>}
+          icon={<Users size={22} strokeWidth={1.8} />}
           meta={
             unreviewedCount === 0
               ? `${applications.length} total · all reviewed`

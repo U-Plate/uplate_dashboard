@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { KeyRound, ChartNoAxesColumn } from 'lucide-react';
 import { API_BASE_URL, API_ENVIRONMENT } from '../config';
 import { getAdminKey } from '../utils/adminKey';
 import './ProductPage.css';
@@ -188,21 +190,31 @@ function Table({
     </section>
   );
 }
+class AccessDenied extends Error {}
+
 async function load<T>(
   path: string,
   key: string,
   school: string,
   signal?: AbortSignal
 ): Promise<T> {
+  if (!key && path === 'report')
+    throw new AccessDenied(
+      `Enter your admin key for the ${API_ENVIRONMENT} database to view this report.`
+    );
   const res = await fetch(
     API_BASE_URL + '/product/' + path + '?school=' + encodeURIComponent(school),
     { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store', signal }
   );
+  if (res.status === 401)
+    throw new AccessDenied(
+      path === 'journeys'
+        ? 'Check your journey key and try again.'
+        : `Enter a valid admin key for the ${API_ENVIRONMENT} database to view this report.`
+    );
   if (!res.ok)
     throw new Error(
-      res.status === 401
-        ? 'Access denied. Check your reporting key.'
-        : res.status === 404
+      res.status === 404
         ? 'No report has been published for this school and environment yet.'
         : 'The report is temporarily unavailable.'
     );
@@ -324,7 +336,7 @@ export function ProductPage() {
   const [school, setSchool] = useState('all');
   const [schools, setSchools] = useState<string[]>([]);
   const [report, setReport] = useState<Report>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Error>();
   const [retry, refresh] = useState(0);
   useEffect(() => {
     const c = new AbortController();
@@ -335,7 +347,7 @@ export function ProductPage() {
         setReport(data);
       })
       .catch((e) => {
-        if (!c.signal.aborted) setError(e.message);
+        if (!c.signal.aborted) setError(e);
       });
     return () => c.abort();
   }, [retry, school]);
@@ -353,7 +365,7 @@ export function ProductPage() {
             value={school}
             onChange={(event) => {
               setReport(undefined);
-              setError('');
+              setError(undefined);
               selectSource('');
               setSchool(event.target.value);
             }}
@@ -366,16 +378,33 @@ export function ProductPage() {
             ))}
           </select>
         </label>
-        <small>{API_ENVIRONMENT}</small>
       </div>
       {error ? (
-        <section className="pa-block" role="alert">
-          <h2>Report unavailable</h2>
-          <p>{error}</p>
+        <section className="pa-block pa-notice" role="alert">
+          {error instanceof AccessDenied ? (
+            <KeyRound aria-hidden="true" />
+          ) : (
+            <ChartNoAxesColumn aria-hidden="true" />
+          )}
+          <h2>
+            {error instanceof AccessDenied
+              ? 'Admin key required'
+              : 'Report unavailable'}
+          </h2>
+          <p>
+            {error instanceof TypeError
+              ? 'Could not reach the reporting service. Check your connection and try again.'
+              : error.message}
+          </p>
+          {error instanceof AccessDenied && (
+            <Link to="/" state={{ fromProduct: true }} className="pa-cta">
+              Enter admin key
+            </Link>
+          )}
           <button
-            className="pa-cta"
+            className={error instanceof AccessDenied ? 'pa-retry' : 'pa-cta'}
             onClick={() => {
-              setError('');
+              setError(undefined);
               refresh(retry + 1);
             }}
           >

@@ -1,3 +1,4 @@
+import { ProductPage } from './pages/ProductPage';
 import { UserAccountsPage } from './pages/UserAccountsPage';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -76,6 +77,7 @@ function App() {
              <Route path="school-competitions/new" element={<SchoolwideCompetitionForm />} />
              <Route path="school-competitions/:id/edit" element={<SchoolwideCompetitionForm />} />
              <Route path="school-competitions/:id" element={<SchoolwideCompetitionPage />} />
+             <Route path="product" element={<ProductPage />} />
              <Route path="groups" element={<GroupsPage />} />
              <Route path="groups/new" element={<GroupForm />} />
              <Route path="groups/:id/edit" element={<GroupForm />} />

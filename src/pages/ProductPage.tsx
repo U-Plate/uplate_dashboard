@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { KeyRound, ChartNoAxesColumn } from 'lucide-react';
 import { API_BASE_URL, API_ENVIRONMENT } from '../config';
 import { getAdminKey } from '../utils/adminKey';
@@ -18,6 +18,18 @@ const schoolNames: Record<string, string> = {
   unknown: 'Unknown',
 };
 type Report = {
+  history?: {
+    first: string;
+    last: string;
+    minimum: number;
+    views: number | null;
+    meals: number | null;
+    funnel: { label: string; events: number | null }[];
+    screens: Row[];
+    features: Row[];
+    methods: Row[];
+    daily: Row[];
+  } | null;
   schools: string[];
   segments?: Record<
     string,
@@ -331,7 +343,105 @@ function Journeys({ timezone, school }: { timezone: string; school: string }) {
     </section>
   );
 }
+function HistoricalAnalytics({ history }: { history: Report['history'] }) {
+  if (!history)
+    return (
+      <section className="pa-block pa-notice">
+        <h2>No historical activity to show</h2>
+        <p>
+          Historical reports need at least 10 matching events in the last 90
+          days. Try All schools or check again after the next daily export.
+        </p>
+      </section>
+    );
+  const date = (value: string) =>
+    new Date(value + 'T00:00:00Z').toLocaleDateString('en-US', {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
+  const starts = history.funnel[0]?.events;
+  const saves = history.funnel[2]?.events;
+  return (
+    <>
+      <p>
+        {date(history.first)} – {date(history.last)} · Available activity in the
+        last 90 days
+      </p>
+      <div className="pa-summary">
+        <div>
+          <b>{count(history.views)}</b>Screen views
+        </div>
+        <div>
+          <b>{count(history.meals)}</b>Meals logged
+        </div>
+        <p>
+          Older Firebase events combine Beta and production. Counts include
+          repeat actions. Nonzero counts below {history.minimum} are hidden.
+        </p>
+      </div>
+      <section className="pa-block">
+        <div className="pa-heading">
+          <h2>Meal logging funnel</h2>
+          {starts && saves ? (
+            <strong>{Math.round((100 * saves) / starts)}% completed</strong>
+          ) : null}
+        </div>
+        <p>
+          Estimated from ordered actions in the same session and school. Saves
+          without a matching start still count toward total meals.
+        </p>
+        <div className="pa-funnel">
+          {history.funnel.map((row) => (
+            <div className="pa-stage" key={row.label}>
+              <span>{row.label}</span>
+              <div aria-hidden="true">
+                <i
+                  style={{
+                    width:
+                      starts && row.events
+                        ? (100 * row.events) / starts + '%'
+                        : '0%',
+                  }}
+                />
+              </div>
+              <strong>{count(row.events)}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="pa-history-grid">
+        <Table
+          title="Screen popularity"
+          note="Main tabs combines Home, Menu, Explore and Me. Some views had no screen name."
+          rows={history.screens}
+          columns={{ label: 'Screen', events: 'Views' }}
+        />
+        <Table
+          title="Feature usage"
+          note="Recorded actions and impressions. A suggestion shown does not imply it was selected."
+          rows={history.features}
+          columns={{ label: 'Event', events: 'Count' }}
+        />
+        <Table
+          title="Meal logging methods"
+          note="Method recorded when a meal was saved."
+          rows={history.methods}
+          columns={{ label: 'Method', events: 'Meals' }}
+        />
+        <Table
+          title="Daily activity"
+          note="Screen views and tracked feature events by reporting day."
+          rows={history.daily}
+          columns={{ label: 'Date', events: 'Events' }}
+        />
+      </div>
+    </>
+  );
+}
+
 export function ProductPage() {
+  const [params, setParams] = useSearchParams();
+  const historical = params.get('view') === 'history';
   const [tab, setTab] = useState<(typeof tabs)[number]>('Acquisition');
   const [school, setSchool] = useState('all');
   const [schools, setSchools] = useState<string[]>([]);
@@ -397,7 +507,11 @@ export function ProductPage() {
               : error.message}
           </p>
           {error instanceof AccessDenied && (
-            <Link to="/" state={{ fromProduct: true }} className="pa-cta">
+            <Link
+              to="/"
+              state={{ fromProduct: true, historical }}
+              className="pa-cta"
+            >
               Enter admin key
             </Link>
           )}
@@ -415,241 +529,266 @@ export function ProductPage() {
         <p role="status">Loading activity…</p>
       ) : (
         <>
-          <p>
-            {r.days} days ending{' '}
-            {new Date(r.asOf - 1).toLocaleDateString('en-US', {
-              dateStyle: 'long',
-              timeZone: r.timezone,
-            })}{' '}
-            · {r.timezone}
-          </p>
-          {filterable && (
-            <label>
-              First app source{' '}
-              <select
-                value={source}
-                onChange={(e) => selectSource(e.target.value)}
-              >
-                <option value="">All sources</option>
-                {Object.keys(report?.segments ?? {})
-                  .sort()
-                  .map((s) => (
-                    <option key={s} value={s}>
-                      {label(s)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          <div className="pa-summary">
-            <div>
-              <b>{count(r.native)}</b>Native users
-            </div>
-            <div>
-              <b>{count(r.web)}</b>Web onboarding users
-            </div>
-            <p>
-              Only measured activity is included. Counts below {r.minimum} are
-              hidden. Anonymous sessions can represent repeat visitors.
-            </p>
+          <div className="pa-mode" role="group" aria-label="Analytics view">
+            <button aria-pressed={!historical} onClick={() => setParams({})}>
+              Current reports
+            </button>
+            <button
+              aria-pressed={historical}
+              onClick={() => setParams({ view: 'history' })}
+            >
+              Historical analytics
+            </button>
           </div>
-          <nav aria-label="Reports">
-            {tabs.map((t) => (
-              <button
-                aria-pressed={tab === t}
-                key={t}
-                onClick={() => setTab(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </nav>
-          <div key={tab + source}>
-            {tab === 'Acquisition' && (
-              <>
-                <Table
-                  title="First app visit by source"
-                  note="First verified touch within seven days before launch, including confirmed first-session links. Returning accounts are separate. Activation requires a full 24 hours of observation."
-                  rows={r.cohorts}
-                  columns={{
-                    source: 'Source',
-                    people: 'People',
-                    setup: 'Setup',
-                    webSetup: 'Web setup',
-                    ready: 'App ready',
-                    assisted: 'Multiple sources',
-                    eligible24: 'Eligible',
-                    activated: 'Activated',
-                    'activated/eligible24': '24h rate',
-                  }}
-                />
-                <Table
-                  title="What people did on day one"
-                  note="People can appear in more than one column. Discovery requires a loaded menu followed by a detail or favorite in the same session."
-                  rows={r.cohorts}
-                  columns={{
-                    source: 'Source',
-                    discovery: 'Discovery',
-                    logging: 'Logged food',
-                    social: 'Social',
-                  }}
-                />
-                <Table
-                  title="Invites by group, competition or sender"
-                  note="Primary sources that meet the reporting threshold. Friend and referral senders are pseudonymous."
-                  rows={r.entities ?? []}
-                  columns={{
-                    source: 'Type',
-                    entity: 'Source',
-                    people: 'People',
-                    ready: 'Ready',
-                    activated: 'Activated',
-                    'activated/eligible24': '24h rate',
-                    'd7/eligible7d': 'D7',
-                  }}
-                />
-                <Table
-                  title="Last eligible invitation"
-                  note="Alternative credit for the same people. Do not add these counts to first-touch totals."
-                  rows={r.latest ?? []}
-                  columns={{
-                    source: 'Source',
-                    people: 'People',
-                    activated: 'Activated',
-                    'd7/eligible7d': 'D7',
-                  }}
-                />
-                <Table
-                  title="Verified invitation activity"
-                  note="Includes later engagement by measured app users. A claim can be a group membership or a confirmed invitation handoff."
-                  rows={r.interactions ?? []}
-                  columns={{
-                    source: 'Source',
-                    claimed: 'Claimed',
-                    opened: 'Acknowledged',
-                    joined: 'Joined competition',
-                  }}
-                />
-                {school === 'all' && (
+          {historical ? (
+            <HistoricalAnalytics key={school} history={report?.history} />
+          ) : (
+            <>
+              <p>
+                {r.days} days ending{' '}
+                {new Date(r.asOf - 1).toLocaleDateString('en-US', {
+                  dateStyle: 'long',
+                  timeZone: r.timezone,
+                })}{' '}
+                · {r.timezone}
+              </p>
+              {filterable && (
+                <label>
+                  First app source{' '}
+                  <select
+                    value={source}
+                    onChange={(e) => selectSource(e.target.value)}
+                  >
+                    <option value="">All sources</option>
+                    {Object.keys(report?.segments ?? {})
+                      .sort()
+                      .map((s) => (
+                        <option key={s} value={s}>
+                          {label(s)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <div className="pa-summary">
+                <div>
+                  <b>{count(r.native)}</b>Native users
+                </div>
+                <div>
+                  <b>{count(r.web)}</b>Web onboarding users
+                </div>
+                <p>
+                  Only measured activity is included. Counts below {r.minimum}{' '}
+                  are hidden. Anonymous sessions can represent repeat visitors.
+                </p>
+              </div>
+              <nav aria-label="Reports">
+                {tabs.map((t) => (
+                  <button
+                    aria-pressed={tab === t}
+                    key={t}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </nav>
+              <div key={tab + source}>
+                {tab === 'Acquisition' && (
+                  <>
+                    <Table
+                      title="First app visit by source"
+                      note="First verified touch within seven days before launch, including confirmed first-session links. Returning accounts are separate. Activation requires a full 24 hours of observation."
+                      rows={r.cohorts}
+                      columns={{
+                        source: 'Source',
+                        people: 'People',
+                        setup: 'Setup',
+                        webSetup: 'Web setup',
+                        ready: 'App ready',
+                        assisted: 'Multiple sources',
+                        eligible24: 'Eligible',
+                        activated: 'Activated',
+                        'activated/eligible24': '24h rate',
+                      }}
+                    />
+                    <Table
+                      title="What people did on day one"
+                      note="People can appear in more than one column. Discovery requires a loaded menu followed by a detail or favorite in the same session."
+                      rows={r.cohorts}
+                      columns={{
+                        source: 'Source',
+                        discovery: 'Discovery',
+                        logging: 'Logged food',
+                        social: 'Social',
+                      }}
+                    />
+                    <Table
+                      title="Invites by group, competition or sender"
+                      note="Primary sources that meet the reporting threshold. Friend and referral senders are pseudonymous."
+                      rows={r.entities ?? []}
+                      columns={{
+                        source: 'Type',
+                        entity: 'Source',
+                        people: 'People',
+                        ready: 'Ready',
+                        activated: 'Activated',
+                        'activated/eligible24': '24h rate',
+                        'd7/eligible7d': 'D7',
+                      }}
+                    />
+                    <Table
+                      title="Last eligible invitation"
+                      note="Alternative credit for the same people. Do not add these counts to first-touch totals."
+                      rows={r.latest ?? []}
+                      columns={{
+                        source: 'Source',
+                        people: 'People',
+                        activated: 'Activated',
+                        'd7/eligible7d': 'D7',
+                      }}
+                    />
+                    <Table
+                      title="Verified invitation activity"
+                      note="Includes later engagement by measured app users. A claim can be a group membership or a confirmed invitation handoff."
+                      rows={r.interactions ?? []}
+                      columns={{
+                        source: 'Source',
+                        claimed: 'Claimed',
+                        opened: 'Acknowledged',
+                        joined: 'Joined competition',
+                      }}
+                    />
+                    {school === 'all' && (
+                      <Table
+                        title="Website traffic"
+                        note="All schools. These are page-level counts across invite and marketing sites. Repeat visits are included."
+                        rows={r.traffic}
+                        columns={{
+                          source: 'Site',
+                          stage: 'Action',
+                          hits: 'Count',
+                        }}
+                      />
+                    )}
+                  </>
+                )}
+                {tab === 'Onboarding' && (
                   <Table
-                    title="Website traffic"
-                    note="All schools. These are page-level counts across invite and marketing sites. Repeat visits are included."
-                    rows={r.traffic}
-                    columns={{ source: 'Site', stage: 'Action', hits: 'Count' }}
+                    title="Setup and returning flows"
+                    note="Arrivals, advances and backs count distinct people. A person can do both. Last step counts incomplete attempts with no further step after 24 hours. Optional steps have different audiences."
+                    rows={r.steps}
+                    columns={{
+                      flow: 'Flow',
+                      step: 'Step',
+                      attempts: 'Attempts',
+                      arrived: 'Arrived',
+                      advance: 'Advanced',
+                      back: 'Went back',
+                      skipped: 'Skipped',
+                      lastObserved: 'Last step ≥24h',
+                      median: 'Median',
+                      p90: '90th percentile',
+                      'advance/arrived': 'Advance rate',
+                    }}
                   />
                 )}
-              </>
-            )}
-            {tab === 'Onboarding' && (
-              <Table
-                title="Setup and returning flows"
-                note="Arrivals, advances and backs count distinct people. A person can do both. Last step counts incomplete attempts with no further step after 24 hours. Optional steps have different audiences."
-                rows={r.steps}
-                columns={{
-                  flow: 'Flow',
-                  step: 'Step',
-                  attempts: 'Attempts',
-                  arrived: 'Arrived',
-                  advance: 'Advanced',
-                  back: 'Went back',
-                  skipped: 'Skipped',
-                  lastObserved: 'Last step ≥24h',
-                  median: 'Median',
-                  p90: '90th percentile',
-                  'advance/arrived': 'Advance rate',
-                }}
-              />
-            )}
-            {tab === 'Features' && (
-              <>
-                <Table
-                  title="Feature adoption"
-                  note="Exposure requires 50% visibility for a second or a direct interaction. Counts include other entry points. Repeat means a second successful day within seven days."
-                  rows={r.features}
-                  columns={{
-                    feature: 'Feature',
-                    eligible: 'Eligible',
-                    unseen: 'Unseen',
-                    exposed: 'Exposed',
-                    ignored: 'Exposed, no open',
-                    opened: 'Opened',
-                    result: 'Saw result',
-                    success: 'Completed',
-                    repeat: 'Repeated',
-                    cancelled: 'Cancelled',
-                  }}
-                />
-                <Table
-                  title="Core actions"
-                  note="Native people with and without each recorded action. Availability varies by release and account."
-                  rows={r.activity ?? []}
-                  columns={{
-                    action: 'Action',
-                    people: 'Used',
-                    without: 'No observed use',
-                  }}
-                />
-                <Table
-                  title="Actions"
-                  note="Distinct people per event and outcome."
-                  rows={r.actions}
-                  columns={{
-                    event: 'Event',
-                    detail: 'Context',
-                    people: 'People',
-                  }}
-                />
-              </>
-            )}
-            {tab === 'Screens' && (
-              <>
-                <Table
-                  title="Foreground time per visit"
-                  note="Time under another route or in the background is excluded. Active time stops after a minute without interaction."
-                  rows={r.screens}
-                  columns={{
-                    screen: 'Screen',
-                    people: 'People',
-                    visits: 'Visits',
-                    median: 'Median',
-                    p90: '90th percentile',
-                    active: 'Median active',
-                    endings: 'Last in session',
-                    'endings/sessions': 'Exit share',
-                  }}
-                />
-                <Table
-                  title="Common transitions"
-                  note="Consecutive visits within the same session."
-                  rows={r.paths}
-                  columns={{
-                    origin: 'From',
-                    destination: 'To',
-                    people: 'People',
-                  }}
-                />
-              </>
-            )}
-            {tab === 'Retention' && (
-              <Table
-                title="Return on a specific day"
-                note="Each rate uses only people whose full return day has passed. A dash indicates an unavailable denominator."
-                rows={r.cohorts}
-                columns={{
-                  source: 'Source',
-                  eligible1d: 'Eligible D1',
-                  'd1/eligible1d': 'D1',
-                  eligible7d: 'Eligible D7',
-                  'd7/eligible7d': 'D7',
-                  eligible30d: 'Eligible D30',
-                  'd30/eligible30d': 'D30',
-                }}
-              />
-            )}
-            {tab === 'Journeys' && (
-              <Journeys key={school} school={school} timezone={r.timezone} />
-            )}
-          </div>
+                {tab === 'Features' && (
+                  <>
+                    <Table
+                      title="Feature adoption"
+                      note="Exposure requires 50% visibility for a second or a direct interaction. Counts include other entry points. Repeat means a second successful day within seven days."
+                      rows={r.features}
+                      columns={{
+                        feature: 'Feature',
+                        eligible: 'Eligible',
+                        unseen: 'Unseen',
+                        exposed: 'Exposed',
+                        ignored: 'Exposed, no open',
+                        opened: 'Opened',
+                        result: 'Saw result',
+                        success: 'Completed',
+                        repeat: 'Repeated',
+                        cancelled: 'Cancelled',
+                      }}
+                    />
+                    <Table
+                      title="Core actions"
+                      note="Native people with and without each recorded action. Availability varies by release and account."
+                      rows={r.activity ?? []}
+                      columns={{
+                        action: 'Action',
+                        people: 'Used',
+                        without: 'No observed use',
+                      }}
+                    />
+                    <Table
+                      title="Actions"
+                      note="Distinct people per event and outcome."
+                      rows={r.actions}
+                      columns={{
+                        event: 'Event',
+                        detail: 'Context',
+                        people: 'People',
+                      }}
+                    />
+                  </>
+                )}
+                {tab === 'Screens' && (
+                  <>
+                    <Table
+                      title="Foreground time per visit"
+                      note="Time under another route or in the background is excluded. Active time stops after a minute without interaction."
+                      rows={r.screens}
+                      columns={{
+                        screen: 'Screen',
+                        people: 'People',
+                        visits: 'Visits',
+                        median: 'Median',
+                        p90: '90th percentile',
+                        active: 'Median active',
+                        endings: 'Last in session',
+                        'endings/sessions': 'Exit share',
+                      }}
+                    />
+                    <Table
+                      title="Common transitions"
+                      note="Consecutive visits within the same session."
+                      rows={r.paths}
+                      columns={{
+                        origin: 'From',
+                        destination: 'To',
+                        people: 'People',
+                      }}
+                    />
+                  </>
+                )}
+                {tab === 'Retention' && (
+                  <Table
+                    title="Return on a specific day"
+                    note="Each rate uses only people whose full return day has passed. A dash indicates an unavailable denominator."
+                    rows={r.cohorts}
+                    columns={{
+                      source: 'Source',
+                      eligible1d: 'Eligible D1',
+                      'd1/eligible1d': 'D1',
+                      eligible7d: 'Eligible D7',
+                      'd7/eligible7d': 'D7',
+                      eligible30d: 'Eligible D30',
+                      'd30/eligible30d': 'D30',
+                    }}
+                  />
+                )}
+                {tab === 'Journeys' && (
+                  <Journeys
+                    key={school}
+                    school={school}
+                    timezone={r.timezone}
+                  />
+                )}
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

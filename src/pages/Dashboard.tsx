@@ -15,7 +15,9 @@ import './Dashboard.css';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const fromProduct = useLocation().state?.fromProduct === true;
+  const { state } = useLocation();
+  const fromProduct = state?.fromProduct === true;
+  const productPath = state?.historical ? '/product?view=history' : '/product';
   const [keySet, setKeySet] = useState(() => hasAdminKey());
   const [input, setInput] = useState('');
   const [showChange, setShowChange] = useState(fromProduct && keySet);
@@ -48,7 +50,7 @@ export const Dashboard: React.FC = () => {
     setKeySet(true);
     setShowChange(false);
     setInput('');
-    if (fromProduct) navigate('/product', { replace: true });
+    if (fromProduct) navigate(productPath, { replace: true });
   };
 
   const handleClearKey = () => {
@@ -87,7 +89,7 @@ export const Dashboard: React.FC = () => {
                 <button
                   type="button"
                   className="dashboard-key-btn dashboard-key-btn--secondary"
-                  onClick={() => fromProduct ? navigate('/product', { replace: true }) : setShowChange(false)}
+                  onClick={() => fromProduct ? navigate(productPath, { replace: true }) : setShowChange(false)}
                 >
                   Cancel
                 </button>
